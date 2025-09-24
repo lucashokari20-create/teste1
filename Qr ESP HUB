@@ -1,0 +1,220 @@
+-- LocalScript (StarterGui)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+-- Config
+local DISTANCE_UPDATE_RATE = 0.15
+local BOX_SIZE = Vector3.new(2, 3, 1)
+local SHOW_FOR_LOCAL = false
+
+-- ===== GUI =====
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ESPGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Painel principal
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 220, 0, 120)
+mainFrame.Position = UDim2.new(0, 10, 0, 10)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 8)
+uiCorner.Parent = mainFrame
+
+-- Cabeçalho
+local header = Instance.new("TextLabel")
+header.Size = UDim2.new(1, -40, 0, 30)
+header.Position = UDim2.new(0, 10, 0, 0) -- move um pouco pra direita
+header.BackgroundTransparency = 1
+header.Text = "Qr sem Code"
+header.Font = Enum.Font.GothamBold
+header.TextSize = 14
+header.TextXAlignment = Enum.TextXAlignment.Left
+header.TextColor3 = Color3.fromRGB(255,255,255)
+header.Parent = mainFrame
+
+-- Botão fechar
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -35, 0, 0)
+closeBtn.Text = "X"
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 14
+closeBtn.BackgroundColor3 = Color3.fromRGB(100, 149, 237) -- Azul claro
+closeBtn.TextColor3 = Color3.fromRGB(255,255,255)
+closeBtn.Parent = mainFrame
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closeBtn
+
+-- Botão ESP
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0, 140, 0, 40) -- maior para centralizar melhor
+button.Position = UDim2.new(0.5, -70, 0, 50) -- centralizado no painel
+button.Text = "ESP: OFF"
+button.Font = Enum.Font.GothamBold
+button.TextSize = 18
+button.TextColor3 = Color3.fromRGB(255,255,255)
+button.BackgroundColor3 = Color3.fromRGB(100, 149, 237) -- Azul Claro
+button.Parent = mainFrame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 6)
+btnCorner.Parent = button
+
+-- Botão minimizado
+local miniBtn = Instance.new("TextButton")
+miniBtn.Size = UDim2.new(0, 140, 0, 30)
+miniBtn.Position = UDim2.new(0, 10, 0, 10)
+miniBtn.Text = "Qr sem Code"
+miniBtn.Font = Enum.Font.GothamBold
+miniBtn.TextSize = 14
+miniBtn.Visible = false
+miniBtn.Active = true
+miniBtn.Draggable = true
+miniBtn.BackgroundColor3 = Color3.fromRGB(100, 149, 237) -- Azul Claro
+miniBtn.TextColor3 = Color3.fromRGB(255,255,255)
+miniBtn.Parent = screenGui
+
+local miniCorner = Instance.new("UICorner")
+miniCorner.CornerRadius = UDim.new(0, 6)
+miniCorner.Parent = miniBtn
+
+-- ===== Lógica ESP =====
+local espOn = false
+local adornments = {}
+local lastDistanceUpdate = 0
+
+local function getAdornee(character)
+	if not character then return nil end
+	return character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Head")
+end
+
+local function createESPForPlayer(player)
+	if not player or (player == LocalPlayer and not SHOW_FOR_LOCAL) then return end
+	if adornments[player] then return end
+	local char = player.Character
+	if not char then return end
+	local adornee = getAdornee(char)
+	if not adornee then return end
+
+	local box = Instance.new("BoxHandleAdornment")
+	box.Size = BOX_SIZE
+	box.Adornee = adornee
+	box.AlwaysOnTop = true
+	box.ZIndex = 5
+	box.Transparency = 0.5
+	box.Color3 = Color3.fromRGB(255,0,0)
+	box.Parent = adornee
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Adornee = adornee
+	billboard.Size = UDim2.new(0, 140, 0, 40)
+	billboard.AlwaysOnTop = true
+	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.Parent = adornee
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.Text = player.Name
+	label.TextColor3 = Color3.fromRGB(255, 50, 50)
+	label.Parent = billboard
+
+	adornments[player] = {box = box, billboard = billboard, label = label}
+end
+
+local function removeESPForPlayer(player)
+	local info = adornments[player]
+	if not info then return end
+	if info.box then info.box:Destroy() end
+	if info.billboard then info.billboard:Destroy() end
+	adornments[player] = nil
+end
+
+local function setESP(on)
+	espOn = on
+	if espOn then
+		button.Text = "ESP: ON"
+		button.BackgroundColor3 = Color3.fromRGB(25, 25, 112) -- Azul Escuro
+		for _, p in pairs(Players:GetPlayers()) do
+			if p ~= LocalPlayer or SHOW_FOR_LOCAL then
+				if p.Character then
+					createESPForPlayer(p)
+				end
+			end
+		end
+	else
+		button.Text = "ESP: OFF"
+		button.BackgroundColor3 = Color3.fromRGB(100, 149, 237) -- Azul Claro
+		for p, _ in pairs(adornments) do
+			removeESPForPlayer(p)
+		end
+	end
+end
+
+button.MouseButton1Click:Connect(function()
+	setESP(not espOn)
+end)
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function(char)
+		if espOn and (player ~= LocalPlayer or SHOW_FOR_LOCAL) then
+			wait(0.05)
+			createESPForPlayer(player)
+		end
+	end)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	removeESPForPlayer(player)
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	if not espOn then return end
+	lastDistanceUpdate += dt
+	if lastDistanceUpdate < DISTANCE_UPDATE_RATE then return end
+	lastDistanceUpdate = 0
+
+	local myChar = LocalPlayer.Character
+	local myRoot = myChar and getAdornee(myChar)
+	for player, info in pairs(adornments) do
+		if not player.Character or not info.label then
+			removeESPForPlayer(player)
+		else
+			if myRoot and player.Character then
+				local target = getAdornee(player.Character)
+				if target then
+					local dist = (target.Position - myRoot.Position).Magnitude
+					info.label.Text = player.Name .. " • " .. math.floor(dist) .. "m"
+				else
+					info.label.Text = player.Name
+				end
+			else
+				info.label.Text = player.Name
+			end
+		end
+	end
+end)
+
+-- Minimizar / Reabrir
+closeBtn.MouseButton1Click:Connect(function()
+	mainFrame.Visible = false
+	miniBtn.Visible = true
+end)
+
+miniBtn.MouseButton1Click:Connect(function()
+	mainFrame.Visible = true
+	miniBtn.Visible = false
+end)
